@@ -85,3 +85,53 @@ git push origin --tags
 ```
 
 推送时用户名填 GitHub 用户名，密码位置填令牌（不是账号密码）。
+
+### 推送失败怎么排查
+
+`Recv failure: Connection was reset` 是最常见的报错，含义是**连接被重置**，不是认证问题。
+国内网络下 git 的 HTTPS 传输经常被拦，而 API 请求却正常——所以「能建仓库但推不上去」是典型症状。
+
+先确认是网络还是认证：
+
+```sh
+# 认证：带令牌打 receive-pack 端点，200 表示令牌没问题
+curl -s -o /dev/null -w "%{http_code}\n" \
+  --proxy http://127.0.0.1:7890 \
+  -u "x-access-token:<令牌>" -X POST \
+  -H "Content-Type: application/x-git-receive-pack-request" \
+  --data-binary @/dev/null \
+  https://github.com/<owner>/<repo>.git/git-receive-pack
+```
+
+拿到 200 就说明认证没问题，剩下的全是网络。这时把代理写进**仓库级**配置（不要写全局，
+免得影响别的仓库）：
+
+```sh
+git config --local http.proxy http://127.0.0.1:7890
+```
+
+如果环境里设了 `NO_PROXY=*`，git 会无视代理设置。运行时清掉：
+
+```powershell
+$env:NO_PROXY=""; $env:no_proxy=""
+git push -u origin main
+```
+
+推完把代理配置和 remote 里的令牌都清掉：
+
+```sh
+git config --local --unset http.proxy
+git remote set-url origin https://github.com/gynb54188/magpie-fanzha.git
+```
+
+### 中文描述变问号
+
+PowerShell 5.1 发 JSON 时默认按 ANSI 编码，中文到 GitHub 上会变成 `????`。
+`push.ps1` 已经把 body 转成 UTF-8 字节再发。手动调 API 时注意这一点：
+
+```powershell
+$json = '{"description":"中文描述"}'
+$bytes = [Text.Encoding]::UTF8.GetBytes($json)
+Invoke-RestMethod -Method Patch -Uri $uri -Headers $h -Body $bytes `
+  -ContentType "application/json; charset=utf-8"
+```
