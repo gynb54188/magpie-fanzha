@@ -1,0 +1,23 @@
+# 账号保管库（令牌状态文件）
+.fanzha-token-state.json
+
+# 登录用浏览器配置
+browser-profile/
+
+# 本地抓包 / 诊断
+*.dump.json
+probe/
+
+# 发帖素材（不入库）
+发帖素材.md
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+*.log
+node_modules/
+
+# 本地临时文件
+*.part
+.probe*
+*.tmp
