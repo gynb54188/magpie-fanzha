@@ -169,6 +169,7 @@ const TEST_FILES = [
   'test/protocol.test.mjs',
   'test/e2e.test.mjs',
   'test/browser.test.mjs',
+  'test/login.test.mjs',
 ]
 
 try {

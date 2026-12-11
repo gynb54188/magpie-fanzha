@@ -4,13 +4,13 @@
 
 # magpie-fanzha
 
-**不用跑本地反代，不用养端口**
+**账号密码登录，不用过滑块**
 
 把国家反诈 AI（官方智脑平台）接成 [magpie](https://usemagpie.ai) 网关上的一组模型
 
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
-[安装](#装) · [登录](#登录) · [模型](#拿到的模型) · [功能](#功能) · [限制](#已知限制) · [致谢](CREDITS.md) · [声明](NOTICE.md)
+[安装](#装) · [登录](#登录) · [模型](#拿到的模型) · [功能](#功能) · [限制](#已知限制) · [免责](DISCLAIMER.md) · [上游笔记](docs/upstream-notes.md) · [致谢](CREDITS.md)
 
 </div>
 
@@ -18,16 +18,19 @@
 
 登录一次之后，Claude Code、Codex、OpenCode 或任何走 OpenAI 兼容接口的客户端都能直接调用，消耗的是这个账号自己的周期额度。
 
-- **不用装客户端。** 模型调用、配额查询、音频合成全走 HTTP。登录用浏览器窗口或粘贴令牌即可。
+- **账号密码登录。** 不用开浏览器、不用过滑块、不用手动复制令牌。填账号密码就行。
 - **不用跑进程。** 原项目要 `python main.py` 起一个 8088 端口；这个插件跑在 magpie 进程里，没有端口、没有守护。
 - **令牌归 magpie 管。** 多账号各自独立，一个账号被限流 magpie 会自动换下一个。
 - **配额进路由。** 真实剩余额度直接进 magpie 的看板和路由排序，不是假的进度条。
 - **方言语音。** 普通话、沪语、东北话、广西话、重庆话、英语六种音色，加语音转文字。
 
+> **用之前请读 [免责声明](DISCLAIMER.md)。** 账号、额度、风控后果都在你这边；本项目与上游运营方无任何关联。
+
 ## 近期更新
 
 | 版本 | 内容 |
 | --- | --- |
+| 0.2.0 | 登录改为账号密码直连，不再走浏览器；新增邮箱验证码注册；补免责声明与上游接口笔记 |
 | 0.1.0 | 首个版本：四条对话通道、深度研判两段式、方言 TTS、ASR、真实配额。详见 [CHANGELOG](CHANGELOG.md) |
 
 ## 功能
@@ -118,7 +121,7 @@ curl http://127.0.0.1:3425/v1/audio/speech \
 github:gynb54188/magpie-fanzha
 ```
 
-想锁版本就加 `#` 和 tag，例如 `github:gynb54188/magpie-fanzha#0.1.0`。
+想锁版本就加 `#` 和 tag，例如 `github:gynb54188/magpie-fanzha#0.2.0`。
 
 命令行也行：
 
@@ -140,33 +143,43 @@ fanzha (国家反诈 AI, 5 models)  not signed in · magpie plugin login fanzha
 
 ## 登录
 
-两种方式，在 magpie 的账号面板里选。
+三种方式，在 magpie 的账号面板里选。
 
-### 方式一：用浏览器登录（推荐）
+### 方式一：账号密码登录（推荐）
 
-插件会开一个**原生 Edge/Chrome 窗口**（独立临时配置目录，退出即弃），你在里面注册或登录。
-
-这个窗口**不带任何自动化调试通道**——注册页的滑块验证可以正常拖动。插件靠读配置目录里 localStorage 的字节发现令牌，读文件不经过浏览器，不会打断你的手势。登录成功后窗口自动收走。
+填注册时用的**邮箱或手机号** + 密码。插件直接调上游登录接口拿令牌，不开浏览器、不过滑块。
 
 ```sh
 magpie plugin login fanzha
 ```
 
-### 方式二：粘贴令牌
+**为什么不用过滑块**：上游的滑动验证只拦网页前端交互，登录接口本身不校验它。插件带正确的请求签名直接 POST 就能拿到令牌。细节见 [上游笔记](docs/upstream-notes.md)。
 
-自己在浏览器里登录 `https://xzfzznt.gaj.sh.gov.cn`，然后：
+密码在前端做一次 SHA-256 后发给上游，插件**不保存明文密码、也不保存密码哈希**。
 
-1. `F12` 打开开发者工具 → **Application**（应用程序）→ **Local Storage** → 点站点域名
-2. 找到键名 `user` 的那一项，展开 JSON，复制 `accessToken`（和可选的 `refreshToken`）
+### 方式二：注册新账号（邮箱验证码）
+
+没账号就选这个：
+
+1. 填邮箱、昵称、密码
+2. 提示发码时会往那个邮箱发验证码
+3. 把收到的 6 位数字填进「验证码」，提交
+
+建号成功后插件自动登录一次拿令牌。**同样不需要滑块。**
+
+### 方式三：粘贴访问令牌
+
+已经有令牌、或想手动接管时用。自己在浏览器登录后：
+
+1. `F12` → **Application** → **Local Storage** → 点站点域名
+2. 找到键名 `user`，展开 JSON，复制 `accessToken`（可选 `refreshToken`）
 3. 粘进 magpie 的登录框
 
-填完立刻调一次配额接口验证。令牌不可用当场报错，不会让你以为登录成功了。
+填完立刻调一次配额接口验证。令牌不可用当场报错。
 
 ### 可选：X-Chat-Key
 
-2026-10-14 的官方前端样本显示，聊天请求除 Bearer 令牌外还发一个 `X-Chat-Key` 头。留空就走旧行为。
-
-从你自己登录后的网页实际聊天请求里取（F12 → Network → 找 `chat` 请求 → Request Headers）。它只发给聊天接口，不替代访问令牌。
+2026-10-14 的前端样本显示，聊天请求除 Bearer 令牌外还发一个 `X-Chat-Key` 头（由 `znt-chat-2026-09` 的 SHA-256 算得）。插件默认不发——旧接口不带也能聊。如果哪天聊天被拒，可以先试补这个头。细节见 [上游笔记](docs/upstream-notes.md)。
 
 ## 令牌续期
 
@@ -187,7 +200,7 @@ magpie plugin login fanzha
 - **不给 token 用量**。上游没有可靠的计数，`usage` 字段如实给 `null`，不编数字。
 - **同一账号串行**（`maxConcurrency: 1`）。上游按账号处理同一会话，并发高了会互相干扰。
 - **深度模式消耗双倍额度**。两段式决定的，没法省。
-- **注册需要真实手机号**。插件不参与、也不该参与这一步。
+- **注册需要能收信的邮箱**。上游会给该邮箱发验证码。
 
 ## 排查
 
@@ -195,7 +208,7 @@ magpie plugin login fanzha
 
 | 状态码 | 含义 | 怎么办 |
 | --- | --- | --- |
-| `401 sign_in_required` | 令牌失效 | 重新登录 |
+| `401 sign_in_required` | 账号密码错，或令牌失效 | 重新登录 |
 | `403 audit_blocked` | 上游内容风控 | 换个问法 |
 | `404 model_not_found` | 模型 id 不对 | 从 `/v1/models` 里选 |
 | `429 rate_limited` | 限流或账号冷却 | 等，或换账号 |
@@ -210,25 +223,37 @@ curl -s "https://xzfzznt.gaj.sh.gov.cn/api/v1/conversations/usage" \
   -H "Authorization: Bearer <access-token>" -H "channel: web"
 ```
 
-**注册页滑块拖不动**：如果你用的是插件开的窗口，先确认装的是 0.1.0 以上版本（早期版本挂了调试端口，会干扰滑块）。也可以直接用你自己的 Edge 注册，再把令牌粘进来，两条路等价。
+**登录报「签名错误」**：上游换了签名密钥。`lib/config.mjs` 的 `AUTH_SECRET` 要更新，重新摸的方法见 [上游笔记](docs/upstream-notes.md) 第七节。
+
+**注册页滑块拖不动**：网页注册页的滑动验证只拦前端，插件走接口注册，不受影响。直接用「注册新账号（邮箱验证码）」即可。
+
+## 免责
+
+**用之前请读 [DISCLAIMER.md](DISCLAIMER.md)。** 要点：
+
+- 账号是你自己的，额度、风控、封号后果在账号持有人
+- 上游的使用规则（额度、审核、注册条件）完全适用，插件不替你争取例外
+- 禁止商业转售、代充、批量注册、薅额度
+- 本项目与公安部、国家反诈中心、上海市公安局及上游运营方**无任何隶属或合作关系**
 
 ## 开发
 
 ```sh
-# 75 项单元与集成测试（模拟上游 + leveldb 解析）
-node --test test/sse.test.mjs test/protocol.test.mjs test/e2e.test.mjs test/browser.test.mjs
+# 100 项单元与集成测试（模拟上游 + 登录签名 + leveldb 解析）
+node --test test/sse.test.mjs test/protocol.test.mjs test/e2e.test.mjs test/browser.test.mjs test/login.test.mjs
 
 # 10 项真实链路验收（走 loader.fetch，打本地假上游）
 node test/fake-upstream.mjs &
 bun run test/live.mjs
+
+# 发布自检
+node tools/check.mjs
 ```
 
 `test/fake-upstream.mjs` 是一个只实现上游那几个端点的本地假上游，不需要真账号、不消耗额度。`test/live.mjs` 用 magpie 自带的 Bun 跑，验证的是真实运行时下 `fetch` / `FormData` / `ReadableStream` 的行为。
 
-接口细节与设计取舍见 [docs/maintenance.md](docs/maintenance.md)。
+接口细节、签名算法、上游改版后怎么重新摸，见 [docs/upstream-notes.md](docs/upstream-notes.md) 与 [docs/maintenance.md](docs/maintenance.md)。
 
 ## 许可
 
 代码按 [MIT](LICENSE) 授权。图标、插件名、简介不随 MIT 授权，详见 [NOTICE](NOTICE.md)。
-
-本项目是独立的协议适配插件，与公安部、国家反诈中心、上海市公安局及上游运营方没有任何隶属、授权或合作关系。

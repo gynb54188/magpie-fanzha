@@ -1,7 +1,7 @@
 {
   "name": "magpie-fanzha",
-  "version": "0.1.0",
-  "description": "国家反诈 AI（官方智脑平台）的 magpie 供应商插件：把私有 SSE 接口变成 magpie 网关上的四个模型，带深度研判两段式、方言 TTS、ASR 与真实配额看板。",
+  "version": "0.2.0",
+  "description": "国家反诈 AI（官方智脑平台）的 magpie 供应商插件：账号密码直连登录、四条对话通道、深度研判两段式、方言 TTS、ASR、真实配额。",
   "type": "module",
   "main": "./index.mjs",
   "exports": "./index.mjs",
@@ -10,6 +10,7 @@
     "lib",
     "README.md",
     "LICENSE",
+    "DISCLAIMER.md",
     "registry-entry.json"
   ],
   "keywords": [
@@ -47,8 +48,8 @@
     "maxConcurrency": 1,
     "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMxZDRlZDgiLz48cGF0aCBkPSJNMzIgMTJsMTYgNnYxMmMwIDExLTcgMTgtMTYgMjItOS00LTE2LTExLTE2LTIyVjE4eiIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iLjk0Ii8+PHBhdGggZD0iTTMyIDIydjEwbTAgNnYyIiBzdHJva2U9IiMxZDRlZDgiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+",
     "summary": {
-      "en": "The national anti-fraud AI platform as magpie models. Four chat modes (standard / deep reasoning / English / English deep), dialect TTS and ASR, plus the account's real cycle quota on the card. Sign in by a one-off browser window or by pasting a token.",
-      "zh": "把国家反诈 AI 平台接成 magpie 的模型：标准问答、深度研判、英文、英文深度四个通道，加方言语音合成、语音转写，以及账号真实的周期额度。登录方式是一次性浏览器窗口或粘贴令牌。"
+      "en": "The national anti-fraud AI platform as magpie models. Sign in with the account password, no slider: four chat modes, dialect TTS, ASR and the real cycle quota.",
+      "zh": "把国家反诈 AI 平台接成 magpie 的模型：账号密码直接登录，不用过滑块；四条对话通道、方言语音合成、语音转写、真实周期额度。"
     }
   }
 }

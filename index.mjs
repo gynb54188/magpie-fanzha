@@ -16,7 +16,7 @@ import { createClient } from './lib/client.mjs'
 import { handleChat } from './lib/chat.mjs'
 import { handleSpeech, handleTranscription } from './lib/audio.mjs'
 import { buildUsage, quotaError, readQuota } from './lib/usage.mjs'
-import { startBrowserCapture } from './lib/browser.mjs'
+import { passwordLogin, registerByEmail, sendEmailCode, fetchProfile } from './lib/login.mjs'
 
 /** 未登录时也要有模型条目，否则供应商那一行显示 0 models */
 export function staticModels() {
@@ -128,46 +128,151 @@ export default async function FanzhaPlugin(input = {}) {
       // 上游按账号串行处理同一会话，并发高了会互相干扰
       maxConcurrency: 1,
       methods: [
-        // ① 浏览器登录：开一个原生窗口，用户自己注册 / 登录，插件读配置目录取令牌
-        //    authorize 立刻返回（窗口在后台开），真正的等待放在 callback 里
+        // ① 账号密码登录（推荐）：直接打上游登录接口，不走浏览器、不过滑块
         {
-          type: 'oauth',
-          label: '用浏览器登录官方站点（自动读取令牌）',
-          async authorize() {
-            const capture = startBrowserCapture({ timeoutMs: 15 * 60 * 1000 })
-            return {
-              url: `${BASE}/`,
-              method: 'auto',
-              // 窗口由插件自己开，别再让宿主开一次
-              opened: true,
-              // instructions 必须挂在 authorize 的返回值上，宿主只读这里
-              instructions: [
-                `在弹出的窗口里登录或注册 ${BASE}。`,
-                '这个窗口没有开任何自动化调试通道，页面上的滑块验证可以正常拖动。',
-                '登录成功后插件会自动读到令牌并收走窗口；也可以自己关掉窗口。',
-              ].join('\n'),
-              async callback() {
-                let captured
-                try {
-                  captured = await capture.promise
-                } catch (error) {
-                  return { type: 'failed', error: String(error?.message ?? error).slice(0, 480) }
-                } finally {
-                  capture.close()
-                }
-                const binding = { version: 1, baseUrl: BASE, accessToken: captured.accessToken, refreshToken: captured.refreshToken, chatKey: '' }
-                return {
-                  type: 'success',
-                  key: JSON.stringify(binding),
-                  accountId: `反诈账号 ${captured.accessToken.slice(-6)}`,
-                  metadata: { source: 'browser' },
-                }
+          type: 'api',
+          label: '账号密码登录',
+          placeholder: '邮箱或 11 位手机号',
+          prompts: [
+            {
+              type: 'text',
+              key: 'account',
+              message: '账号（注册时用的邮箱或手机号）',
+              placeholder: 'you@example.com 或 13800138000',
+              validate: (value) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value ?? '').trim()) || /^1[3-9]\d{9}$/.test(String(value ?? '').trim()))
+                ? undefined
+                : '填邮箱或 11 位手机号。',
+            },
+            {
+              type: 'password',
+              key: 'password',
+              message: '密码（6-20 位）',
+              placeholder: '登录密码',
+              validate: (value) => {
+                const text = String(value ?? '')
+                if (text.length < 6 || text.length > 20) return '密码要 6 到 20 位。'
+                return undefined
               },
+            },
+          ],
+          async authorize(inputs) {
+            try {
+              const session = await passwordLogin({
+                account: inputs?.account,
+                password: inputs?.password,
+              })
+              // 拿一次配额确认令牌真的能用，顺便读昵称做卡片标题
+              const binding = {
+                version: 1,
+                baseUrl: BASE,
+                accessToken: session.accessToken,
+                refreshToken: session.refreshToken,
+                chatKey: '',
+              }
+              let accountId = session.nickname || session.email || '反诈账号'
+              try {
+                const client = createClient(binding, { log })
+                const raw = await client.fetchUsage()
+                const role = raw?.data?.role
+                if (typeof role === 'string' && role) accountId = `${accountId} · ${role}`
+              } catch (error) {
+                // 配额查不到不影响登录本身，令牌已在登录时验证过
+                log('warn', `登录成功但配额查询失败：${error?.message ?? error}`)
+              }
+              return {
+                type: 'success',
+                key: JSON.stringify(binding),
+                accountId,
+                metadata: { email: session.email, nickname: session.nickname, source: 'password' },
+              }
+            } catch (error) {
+              return { type: 'failed', error: String(error?.message ?? error).slice(0, 460) }
             }
           },
         },
 
-        // ② 粘贴令牌：手动从 F12 的 Local Storage 里取
+        // ② 邮箱验证码注册：先发码，再建号，建完直接登录
+        //    上游注册页有滑块，但注册接口本身不校验，脚本能走通
+        {
+          type: 'api',
+          label: '注册新账号（邮箱验证码）',
+          placeholder: 'you@example.com',
+          prompts: [
+            {
+              type: 'text',
+              key: 'email',
+              message: '邮箱（收验证码用）',
+              placeholder: 'you@example.com',
+              validate: (value) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value ?? '').trim()))
+                ? undefined
+                : '邮箱格式不对。',
+            },
+            {
+              type: 'text',
+              key: 'nickname',
+              message: '昵称',
+              placeholder: '随便起一个',
+              validate: (value) => (String(value ?? '').trim() ? undefined : '昵称不能为空。'),
+            },
+            {
+              type: 'password',
+              key: 'password',
+              message: '设置密码（6-20 位）',
+              placeholder: '新账号的密码',
+              validate: (value) => {
+                const text = String(value ?? '')
+                return text.length >= 6 && text.length <= 20 ? undefined : '密码要 6 到 20 位。'
+              },
+            },
+            {
+              type: 'text',
+              key: 'code',
+              message: '邮箱验证码（先点下面发码，再回来填）',
+              placeholder: '6 位数字',
+              validate: (value) => (/^\d{4,8}$/.test(String(value ?? '').trim()) ? undefined : '验证码应为 4-8 位数字。'),
+            },
+          ],
+          // 这个入口同时承担「发验证码」：填了邮箱但验证码留空时只发码
+          async ask(inputs) {
+            const email = String(inputs?.email ?? '').trim()
+            if (email && !String(inputs?.code ?? '').trim()) {
+              try {
+                await sendEmailCode(email, 'register')
+                return { key: 'code', message: `验证码已发到 ${email}，收件箱里取一下填进来。` }
+              } catch (error) {
+                return { key: 'code', message: `发验证码失败：${error?.message ?? error}` }
+              }
+            }
+            return undefined
+          },
+          async authorize(inputs) {
+            try {
+              const session = await registerByEmail({
+                email: inputs?.email,
+                password: inputs?.password,
+                nickname: inputs?.nickname,
+                code: inputs?.code,
+              })
+              const binding = {
+                version: 1,
+                baseUrl: BASE,
+                accessToken: session.accessToken,
+                refreshToken: session.refreshToken,
+                chatKey: '',
+              }
+              return {
+                type: 'success',
+                key: JSON.stringify(binding),
+                accountId: session.nickname || session.email || '反诈账号',
+                metadata: { email: session.email, nickname: session.nickname, source: 'register' },
+              }
+            } catch (error) {
+              return { type: 'failed', error: String(error?.message ?? error).slice(0, 460) }
+            }
+          },
+        },
+
+        // ③ 粘贴令牌：已有令牌、或想手动接管时用
         {
           type: 'api',
           label: '粘贴访问令牌',
