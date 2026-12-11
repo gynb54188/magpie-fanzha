@@ -44,11 +44,7 @@ node tools/make-release.mjs
 # 3. 自检
 node tools/check.mjs
 
-# 4. 打 tag 并推
-git add -A
-git commit -m "0.1.1"
-git tag 0.1.1
-git push && git push --tags
+# 4. 推（见下）
 ```
 
 `make-release.mjs` 从 `CHANGELOG.md` 顶部那条标题开始，一直截到下一条 `## ` 标题，
@@ -59,3 +55,33 @@ git push && git push --tags
 ```sh
 node tools/make-release.mjs --check
 ```
+
+## 推送到 GitHub
+
+GitHub 从 2021-08-13 起停用了密码认证，`git push` 和 API 都只认 Personal Access Token。
+`push.ps1` 把建仓库、设置标签、推 main、推 tag 串成一条命令：
+
+```powershell
+.\tools\push.ps1 -Token ghp_xxxxxxxx
+```
+
+它做六件事：跑自检 → 校验令牌 → 建仓库（已存在则跳过）→ 设描述与 topics →
+推 main 与 tag → 打印安装命令。令牌只在该进程内存与临时 remote 里用，
+推完立刻把 remote 换回不含令牌的地址。
+
+令牌权限：
+
+| 类型 | 需要的权限 |
+| --- | --- |
+| classic | 勾 `repo` |
+| fine-grained | Contents: Read and write；Metadata: Read-only；Administration: Read and write（建仓库用） |
+
+不想用脚本就手动来：
+
+```sh
+git remote add origin https://github.com/gynb54188/magpie-fanzha.git
+git push -u origin main
+git push origin --tags
+```
+
+推送时用户名填 GitHub 用户名，密码位置填令牌（不是账号密码）。
