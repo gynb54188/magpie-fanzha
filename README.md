@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/Ghostdehole/magpie-fanzha/main/assets/icon.svg" width="120" alt="magpie-fanzha" />
+<img src="https://raw.githubusercontent.com/gynb54188/magpie-fanzha/main/assets/icon.svg" width="120" alt="magpie-fanzha" />
 
 # magpie-fanzha
 
@@ -115,15 +115,15 @@ curl http://127.0.0.1:3425/v1/audio/speech \
 在 magpie 里：**插件 → 添加插件**，来源填
 
 ```
-github:Ghostdehole/magpie-fanzha
+github:gynb54188/magpie-fanzha
 ```
 
-想锁版本就加 `#` 和 tag，例如 `github:Ghostdehole/magpie-fanzha#0.1.0`。
+想锁版本就加 `#` 和 tag，例如 `github:gynb54188/magpie-fanzha#0.1.0`。
 
 命令行也行：
 
 ```sh
-magpie plugin add github:Ghostdehole/magpie-fanzha
+magpie plugin add github:gynb54188/magpie-fanzha
 ```
 
 本地开发可以直接指路径：

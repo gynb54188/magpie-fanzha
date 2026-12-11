@@ -36,12 +36,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Ghostdehole/magpie-fanzha.git"
+    "url": "git+https://github.com/gynb54188/magpie-fanzha.git"
   },
   "bugs": {
-    "url": "https://github.com/Ghostdehole/magpie-fanzha/issues"
+    "url": "https://github.com/gynb54188/magpie-fanzha/issues"
   },
-  "homepage": "https://github.com/Ghostdehole/magpie-fanzha#readme",
+  "homepage": "https://github.com/gynb54188/magpie-fanzha#readme",
   "magpie": {
     "name": "国家反诈 AI",
     "maxConcurrency": 1,
