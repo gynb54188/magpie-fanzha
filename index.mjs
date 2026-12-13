@@ -11,61 +11,13 @@
  * 令牌归 magpie 的账号体系管，配额直接进宿主的路由与看板。
  */
 import { LOCAL_BASE, PROVIDER, CHAT_MODELS, BASE } from './lib/config.mjs'
+import { staticModels, buildProvider, ICON } from './lib/models.mjs'
 import { ProviderError, CODES, errorResponse } from './lib/errors.mjs'
 import { createClient } from './lib/client.mjs'
 import { handleChat } from './lib/chat.mjs'
 import { handleSpeech, handleTranscription } from './lib/audio.mjs'
 import { buildUsage, quotaError, readQuota } from './lib/usage.mjs'
 import { passwordLogin, registerByEmail, sendEmailCode, fetchProfile } from './lib/login.mjs'
-
-/** 未登录时也要有模型条目，否则供应商那一行显示 0 models */
-export function staticModels() {
-  const out = {}
-  for (const [id, info] of Object.entries(CHAT_MODELS)) {
-    out[id] = {
-      id,
-      providerID: PROVIDER,
-      name: info.name,
-      api: { id, url: LOCAL_BASE, npm: '@ai-sdk/openai-compatible' },
-      status: 'active',
-      headers: {},
-      options: {},
-      // 反诈平台按账号配额计费，没有每百万 token 的单价；填 0 而不是编价格
-      cost: { input: 0, output: 0, cache: { read: 0, write: 0 } },
-      limit: { context: info.context, output: 8192 },
-      // 上游只吃文本 + 图片附件 URL；音频/视频/PDF 没有对应通道
-      modalities: { input: ['text', 'image'], output: ['text'] },
-      capabilities: {
-        temperature: true,
-        reasoning: info.deep,
-        attachment: true,
-        toolcall: true,
-        input: { text: true, image: true, audio: false, video: false, pdf: false },
-        output: { text: true, image: false, audio: false, video: false, pdf: false },
-        interleaved: false,
-      },
-      release_date: '',
-      variants: info.deep ? { deep: { reasoningEffort: 'high' } } : {},
-    }
-  }
-  return out
-}
-
-export function buildProvider() {
-  return {
-    name: '国家反诈 AI',
-    npm: '@ai-sdk/openai-compatible',
-    api: LOCAL_BASE,
-  }
-}
-
-const ICON = 'data:image/svg+xml;base64,' + Buffer.from(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
-  + '<rect width="64" height="64" rx="14" fill="#1d4ed8"/>'
-  + '<path d="M32 12l16 6v12c0 11-7 18-16 22-9-4-16-11-16-22V18z" fill="#fff" opacity=".94"/>'
-  + '<path d="M32 22v10m0 6v2" stroke="#1d4ed8" stroke-width="4" stroke-linecap="round"/>'
-  + '</svg>',
-).toString('base64')
 
 function readBinding(auth) {
   if (auth?.type !== 'api' || typeof auth.key !== 'string' || !auth.key) {
@@ -88,7 +40,9 @@ function readBinding(auth) {
   }
 }
 
-export default async function FanzhaPlugin(input = {}) {
+// 只这一个导出：magpie / OpenCode 1.x 只接受「导出项全是插件函数」的包，
+// 多一个对象导出（哪怕只是内部调试用）就整包拒收。
+export async function FanzhaPlugin(input = {}) {
   const log = (level, message) => {
     try { input?.client?.app?.log?.({ body: { service: 'fanzha', level, message } }) } catch { /* 宿主没给日志通道 */ }
   }
@@ -437,5 +391,3 @@ export default async function FanzhaPlugin(input = {}) {
     },
   }
 }
-
-export const _internal = { staticModels, buildProvider, PROVIDER }
