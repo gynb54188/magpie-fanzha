@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict'
 
-import FanzhaPlugin from '../index.mjs'
+import { FanzhaPlugin } from '../index.mjs'
 
 const UPSTREAM = process.env.FAKE_UPSTREAM ?? 'http://127.0.0.1:8899'
 const BINDING = {
